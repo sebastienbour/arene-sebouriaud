@@ -1,10 +1,9 @@
-import { useState } from 'react'
+type Props = {readonly count: number}
 
-export function Compteur() {
-    const [count, setCount] = useState(0) 
+export function Compteur({setCount, count}: Props) {
     return (
         <>
-            <button onClick={() => setCount(count + 1)}>+1</button>
+            <button onClick={() => setCount(count++)}>+1</button>
             <button onClick={() => setCount(0)}>Réinitialiser</button>
         </>
     )
