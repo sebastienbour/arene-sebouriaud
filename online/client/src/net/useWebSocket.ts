@@ -34,9 +34,6 @@ export function useWebSocket(onMessage: (message: ServerMessage) => void) {
     let closedByUs = false
     let retry: ReturnType<typeof setTimeout> | undefined
 
-    const socket = new WebSocket(socketUrl())
-    socketRef.current = socket
-
     const connect = (): void => {
       setStatus('connecting')
       const socket = new WebSocket(socketUrl())
@@ -65,13 +62,16 @@ export function useWebSocket(onMessage: (message: ServerMessage) => void) {
           attempt += 1
           retry = setTimeout(connect, delay)
         }
-        socket.onerror = () => socket.close()
       }
+      
+      socket.onerror = () => socket.close()
     }
 
     connect()
 
     return () => {
+      closedByUs = true
+      clearTimeout(retry)
       socketRef.current?.close()
     }
   }, [])
