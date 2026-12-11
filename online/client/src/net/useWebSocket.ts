@@ -30,29 +30,46 @@ export function useWebSocket(onMessage: (message: ServerMessage) => void) {
   //   3. Nettoyage : fermer la connexion au démontage (et ne pas se reconnecter dans ce cas).
   //   4. S8 : à la fermeture non voulue, réessayer après 1 s, 2 s, 4 s… (max 8 s) ; remettre le compteur à 0 à l'ouverture.
   useEffect(() => {
+    let attempt = 0
+    let closedByUs = false
+    let retry: ReturnType<typeof setTimeout> | undefined
+
     const socket = new WebSocket(socketUrl())
     socketRef.current = socket
 
-    socket.onopen = () => {
-      if(socketRef.current == socket) setStatus('open')}
+    const connect = (): void => {
+      setStatus('connecting')
+      const socket = new WebSocket(socketUrl())
+      socketRef.current = socket
 
-    socket.onmessage = (event: MessageEvent<string>) => {
-      const message = parseServerMessage(event.data)
-      if(message === null) {
-        console.warn('Message == null')
-      }else{
-        handleMessage(message)
+      socket.onopen = () => {
+        attempt = 0
+        if(socketRef.current == socket) setStatus('open')
+      }
+
+      socket.onmessage = (event: MessageEvent<string>) => {
+        const message = parseServerMessage(event.data)
+        if(message === null) {
+          console.warn('Message == null')
+        }else{
+          handleMessage(message)
+        }
+      }
+
+      socket.onclose = () => {
+        if(socketRef.current == socket){
+          setStatus('closed')
+          socketRef.current = null
+          if (closedByUs) return
+          const delay = Math.min(1000 * 2 ** attempt, 8000)
+          attempt += 1
+          retry = setTimeout(connect, delay)
+        }
+        socket.onerror = () => socket.close()
       }
     }
 
-    socket.onclose = () => {
-      if(socketRef.current == socket){
-        setStatus('closed')
-        socketRef.current = null
-      }
-    }
-
-    socket.onerror = () => socket.close()
+    connect()
 
     return () => {
       socketRef.current?.close()
